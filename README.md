@@ -160,9 +160,8 @@ Para apontar para outro ambiente, defina a URL completa:
 EXPO_PUBLIC_API_URL=https://api.suaempresa.com/api/v1 npm start
 ```
 
-**Produção (AWS)**: a API não é exposta direto (a porta 8080 da EC2 do backend só aceita a EC2 do
-painel). O app fala com o Nginx da EC2 do painel, que encaminha `/api/` para a API:
-`http://98.83.4.152/api/v1` — já configurado nos perfis do `eas.json`. Para rodar no Expo Go contra
+**Produção (AWS)**: o app fala direto com a API na EC2 do backend:
+`http://3.215.97.96:8080/api/v1` — já configurado nos perfis do `eas.json`. Para rodar no Expo Go contra
 a AWS: `cp .env.example .env && npm start`.
 
 ### Build Android (APK)
