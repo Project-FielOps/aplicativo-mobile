@@ -112,6 +112,7 @@ const MESSAGES: Record<string, string> = {
   EVIDENCE_LIMIT_EXCEEDED: 'A inspeção já tem o máximo de 10 fotos.',
   REQUIRED_FIELD_MISSING: 'Faltam campos obrigatórios.',
   INVALID_RESPONSE_TYPE: 'A resposta não combina com o tipo do item.',
+  INVALID_OPTION: 'A opção escolhida não existe mais neste item.',
 };
 
 export function conflictMessage(code: string | null | undefined, fallback?: string): string {
