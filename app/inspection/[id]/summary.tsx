@@ -42,6 +42,7 @@ export default function SummaryScreen() {
   const { data, loading, error, reload } = useAsync(load, [id, lastSyncAt]);
   const inspection = data?.detail ?? null;
   const items = inspection?.items ?? [];
+  const conformityItems = items.filter((item) => item.responseType === 'CONFORMITY');
 
   // As respostas em fila ainda não estão no snapshot do servidor, então
   // entram aqui para o resumo refletir o que o técnico realmente preencheu.
@@ -111,7 +112,7 @@ export default function SummaryScreen() {
           ? 'Envio registrado. Ele chega ao supervisor assim que o servidor confirmar (acompanhe na aba Sincronização).'
           : 'Guardada no aparelho. Será enviada quando houver conexão.',
       );
-      router.replace('/(tabs)/inspections');
+      router.replace('/(tabs)');
     } finally {
       setSubmitting(false);
     }
@@ -132,12 +133,16 @@ export default function SummaryScreen() {
       ) : inspection ? (
         <>
           <ScrollView contentContainerStyle={styles.scroll}>
-            {/* Números do fechamento */}
-            <View style={styles.statRow}>
-              <StatTile value={conforming} label="Conforme" tone="success" />
-              <StatTile value={nonConforming} label="Não conforme" tone="danger" />
-              <StatTile value={notApplicable} label="N/A" tone="neutral" />
-            </View>
+            {/* Só mostramos este resumo quando o checklist realmente possui
+                itens de conformidade; para outros tipos de resposta, zeros
+                seriam ambíguos e dariam a impressão de dados faltantes. */}
+            {conformityItems.length > 0 ? (
+              <View style={styles.statRow}>
+                <StatTile value={conforming} label="Conforme" tone="success" />
+                <StatTile value={nonConforming} label="Não conforme" tone="danger" />
+                <StatTile value={notApplicable} label="N/A" tone="neutral" />
+              </View>
+            ) : null}
 
             <Card>
               <View style={styles.rowBetween}>
