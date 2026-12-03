@@ -1,4 +1,4 @@
-import { request } from './client';
+import { request } from "./client";
 import type {
   AnswerResponse,
   AnswerUpsertRequest,
@@ -11,24 +11,29 @@ import type {
   NonConformityResponse,
   PageResponse,
   Site,
+  SyncOperationResult,
   TokenResponse,
   UserResponse,
-} from './types';
+} from "./types";
 
 // --- Autenticação ----------------------------------------------------------
 
 export const auth = {
   login: (email: string, password: string) =>
-    request<TokenResponse>('/auth/login', {
-      method: 'POST',
+    request<TokenResponse>("/auth/login", {
+      method: "POST",
       body: { email, password },
       anonymous: true,
     }),
 
-  me: () => request<UserResponse>('/auth/me'),
+  me: () => request<UserResponse>("/auth/me"),
 
   logout: (refreshToken: string) =>
-    request<void>('/auth/logout', { method: 'POST', body: { refreshToken }, anonymous: true }),
+    request<void>("/auth/logout", {
+      method: "POST",
+      body: { refreshToken },
+      anonymous: true,
+    }),
 };
 
 // --- Inspeções -------------------------------------------------------------
@@ -42,14 +47,14 @@ export const inspections = {
     size?: number;
     sort?: string;
   }) =>
-    request<PageResponse<InspectionSummary>>('/inspections', {
+    request<PageResponse<InspectionSummary>>("/inspections", {
       query: {
         technicianId: params.technicianId,
         siteId: params.siteId,
         status: params.status,
         page: params.page ?? 0,
         size: params.size ?? 50,
-        sort: params.sort ?? 'scheduledFor,asc',
+        sort: params.sort ?? "scheduledFor,asc",
       },
     }),
 
@@ -59,31 +64,57 @@ export const inspections = {
    * equipamento pertence a exatamente um local.
    */
   byEquipment: async (siteId: string, equipmentId: string) => {
-    const page = await request<PageResponse<InspectionSummary>>('/inspections', {
-      query: { siteId, page: 0, size: 100, sort: 'scheduledFor,desc' },
-    });
+    const page = await request<PageResponse<InspectionSummary>>(
+      "/inspections",
+      {
+        query: { siteId, page: 0, size: 100, sort: "scheduledFor,desc" },
+      },
+    );
     return page.content.filter((i) => i.equipmentId === equipmentId);
   },
 
   get: (id: string) => request<InspectionDetail>(`/inspections/${id}`),
 
-  start: (id: string) => request<InspectionDetail>(`/inspections/${id}/start`, { method: 'POST' }),
+  start: (id: string) =>
+    request<InspectionDetail>(`/inspections/${id}/start`, { method: "POST" }),
 
-  submit: (id: string) => request<InspectionDetail>(`/inspections/${id}/submit`, { method: 'POST' }),
+  submit: (id: string) =>
+    request<InspectionDetail>(`/inspections/${id}/submit`, { method: "POST" }),
 
   /** Respostas já gravadas — usado para reconciliar depois de sincronizar. */
-  answers: (id: string) => request<AnswerResponse[]>(`/inspections/${id}/responses`),
+  answers: (id: string) =>
+    request<AnswerResponse[]>(`/inspections/${id}/responses`),
 
   saveAnswer: (inspectionId: string, answer: AnswerUpsertRequest) =>
-    request<AnswerResponse>(`/inspections/${inspectionId}/responses/${answer.inspectionItemId}`, {
-      method: 'PUT',
-      body: answer,
-    }),
+    request<AnswerResponse>(
+      `/inspections/${inspectionId}/responses/${answer.inspectionItemId}`,
+      {
+        method: "PUT",
+        body: answer,
+      },
+    ),
 
   saveAnswers: (inspectionId: string, answers: AnswerUpsertRequest[]) =>
     request<AnswerResponse[]>(`/inspections/${inspectionId}/responses`, {
-      method: 'PUT',
+      method: "PUT",
       body: { answers },
+    }),
+};
+
+export const sync = {
+  push: (
+    deviceId: string,
+    operations: Array<{
+      operationId: string;
+      type: string;
+      entityId: string;
+      payload: unknown;
+      attempt?: number;
+    }>,
+  ) =>
+    request<{ results: SyncOperationResult[] }>("/mobile/sync/push", {
+      method: "POST",
+      body: { deviceId, operations },
     }),
 };
 
@@ -97,12 +128,11 @@ export const evidence = {
     inspectionId: string,
     photo: { uri: string; name: string; mimeType: string },
     meta: {
-      responseId?: string | null;
+      operationId?: string | null;
       inspectionItemId?: string | null;
+      responseId?: string | null;
       nonConformityId?: string | null;
       nonConformityOperationId?: string | null;
-      /** operationId do aparelho: o reenvio devolve a mesma evidência, sem duplicar. */
-      operationId?: string | null;
       description?: string | null;
       latitude?: number | null;
       longitude?: number | null;
@@ -110,7 +140,7 @@ export const evidence = {
   ) => {
     const form = new FormData();
     // O React Native monta o multipart a partir deste formato de objeto.
-    form.append('file', {
+    form.append("file", {
       uri: photo.uri,
       name: photo.name,
       type: photo.mimeType,
@@ -118,36 +148,43 @@ export const evidence = {
 
     const query: Record<string, string | number | undefined> = {};
     if (meta.responseId) query.responseId = meta.responseId;
-    if (meta.nonConformityId) query.nonConformityId = meta.nonConformityId;
-    if (meta.inspectionItemId) query.inspectionItemId = meta.inspectionItemId;
-    if (meta.nonConformityOperationId) query.nonConformityOperationId = meta.nonConformityOperationId;
     if (meta.operationId) query.operationId = meta.operationId;
+    if (meta.inspectionItemId) query.inspectionItemId = meta.inspectionItemId;
+    if (meta.nonConformityId) query.nonConformityId = meta.nonConformityId;
+    if (meta.nonConformityOperationId) query.nonConformityOperationId = meta.nonConformityOperationId;
     if (meta.description) query.description = meta.description;
     if (meta.latitude != null) query.latitude = meta.latitude;
     if (meta.longitude != null) query.longitude = meta.longitude;
 
     return request<EvidenceResponse>(`/inspections/${inspectionId}/evidence`, {
-      method: 'POST',
+      method: "POST",
       form,
       query,
     });
   },
 
   remove: (inspectionId: string, evidenceId: string) =>
-    request<void>(`/inspections/${inspectionId}/evidence/${evidenceId}`, { method: 'DELETE' }),
+    request<void>(`/inspections/${inspectionId}/evidence/${evidenceId}`, {
+      method: "DELETE",
+    }),
 };
 
 // --- Não conformidades -----------------------------------------------------
 
 export const nonConformities = {
   list: (inspectionId: string) =>
-    request<NonConformityResponse[]>(`/inspections/${inspectionId}/non-conformities`),
+    request<NonConformityResponse[]>(
+      `/inspections/${inspectionId}/non-conformities`,
+    ),
 
   create: (inspectionId: string, body: CreateNonConformityRequest) =>
-    request<NonConformityResponse>(`/inspections/${inspectionId}/non-conformities`, {
-      method: 'POST',
-      body,
-    }),
+    request<NonConformityResponse>(
+      `/inspections/${inspectionId}/non-conformities`,
+      {
+        method: "POST",
+        body,
+      },
+    ),
 };
 
 // --- Locais ----------------------------------------------------------------
@@ -156,7 +193,9 @@ export const sites = {
   get: (id: string) => request<Site>(`/sites/${id}`),
 
   byClient: (clientId: string) =>
-    request<PageResponse<Site>>(`/clients/${clientId}/sites`, { query: { size: 100 } }),
+    request<PageResponse<Site>>(`/clients/${clientId}/sites`, {
+      query: { size: 100 },
+    }),
 };
 
 // --- Equipamentos ----------------------------------------------------------
@@ -165,10 +204,13 @@ export const equipment = {
   get: (id: string) => request<Equipment>(`/equipment/${id}`),
 
   /** Alvo da tela de scanner: resolve o ativo a partir do conteúdo do QR Code. */
-  byQrCode: (qrCode: string) => request<Equipment>(`/equipment/by-qr/${encodeURIComponent(qrCode)}`),
+  byQrCode: (qrCode: string) =>
+    request<Equipment>(`/equipment/by-qr/${encodeURIComponent(qrCode)}`),
 
   bySite: (siteId: string) =>
-    request<PageResponse<Equipment>>(`/sites/${siteId}/equipment`, { query: { size: 100 } }),
+    request<PageResponse<Equipment>>(`/sites/${siteId}/equipment`, {
+      query: { size: 100 },
+    }),
 };
 
 // --- Sincronização mobile ----------------------------------------------------

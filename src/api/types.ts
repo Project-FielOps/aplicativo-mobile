@@ -4,40 +4,50 @@
  * dados fictícios.
  */
 
-export type Role = 'ADMIN' | 'SUPERVISOR' | 'TECHNICIAN' | 'CLIENT_VIEWER';
-export type UserStatus = 'ACTIVE' | 'INACTIVE' | 'BLOCKED';
+export type Role = "ADMIN" | "SUPERVISOR" | "TECHNICIAN" | "CLIENT_VIEWER";
+export type UserStatus = "ACTIVE" | "INACTIVE" | "BLOCKED";
 
 export type InspectionStatus =
-  | 'DRAFT'
-  | 'ASSIGNED'
-  | 'IN_PROGRESS'
-  | 'SUBMITTED'
-  | 'UNDER_REVIEW'
-  | 'APPROVED'
-  | 'REJECTED'
-  | 'CANCELED';
+  | "DRAFT"
+  | "ASSIGNED"
+  | "IN_PROGRESS"
+  | "SUBMITTED"
+  | "UNDER_REVIEW"
+  | "APPROVED"
+  | "REJECTED"
+  | "CANCELED";
 
-export type Priority = 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
-export type Conformity = 'NOT_APPLICABLE' | 'CONFORMING' | 'NON_CONFORMING';
+export type Priority = "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
+export type Conformity = "NOT_APPLICABLE" | "CONFORMING" | "NON_CONFORMING";
 
 export type ResponseType =
-  | 'TEXT_SHORT'
-  | 'TEXT_LONG'
-  | 'NUMBER'
-  | 'BOOLEAN'
-  | 'CONFORMITY'
-  | 'SINGLE_CHOICE'
-  | 'DATE';
+  | "TEXT_SHORT"
+  | "TEXT_LONG"
+  | "NUMBER"
+  | "BOOLEAN"
+  | "CONFORMITY"
+  | "SINGLE_CHOICE"
+  | "DATE";
 
-export type NonConformitySeverity = 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
-export type NonConformityStatus = 'OPEN' | 'RESOLVED' | 'CLOSED';
-export type EquipmentStatus = 'ACTIVE' | 'INACTIVE';
+export type NonConformitySeverity = "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
+export type NonConformityStatus = "OPEN" | "RESOLVED" | "CLOSED";
+export type EquipmentStatus = "ACTIVE" | "INACTIVE";
 
 export interface TokenResponse {
   accessToken: string;
   refreshToken: string;
   tokenType: string;
   expiresInSeconds: number;
+}
+
+export type SyncOperationStatus =
+  "APPLIED" | "ALREADY_APPLIED" | "REJECTED" | "CONFLICT" | "DEPENDENCY_FAILED";
+
+export interface SyncOperationResult {
+  operationId: string;
+  status: SyncOperationStatus;
+  code: string | null;
+  payload: unknown;
 }
 
 export interface UserResponse {
@@ -162,7 +172,7 @@ export interface EvidenceResponse {
   inspectionId: string;
   responseId: string | null;
   nonConformityId: string | null;
-  type: 'PHOTO';
+  type: "PHOTO";
   originalFileName: string | null;
   mimeType: string | null;
   sizeBytes: number | null;
@@ -216,7 +226,7 @@ export interface Equipment {
   version: number;
 }
 
-export type ReviewDecision = 'APPROVED' | 'REJECTED';
+export type ReviewDecision = "APPROVED" | "REJECTED";
 
 /** Um parecer do supervisor sobre a inspeção. Há um por ciclo de revisão. */
 export interface InspectionReview {
