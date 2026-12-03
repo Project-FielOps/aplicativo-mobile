@@ -93,6 +93,34 @@ export function isAnswered(item: ItemSnapshot, answer: AnswerUpsertRequest): boo
   }
 }
 
+export interface ConformityCounts {
+  conforming: number;
+  nonConforming: number;
+  notApplicable: number;
+}
+
+/**
+ * Resume somente itens do tipo CONFORMITY. Outros tipos de resposta podem
+ * possuir uma resposta preenchida, mas não representam conformidade.
+ */
+export function conformityCounts(
+  items: ItemSnapshot[],
+  drafts: Record<string, AnswerUpsertRequest>,
+): ConformityCounts {
+  return items
+    .filter((item) => item.responseType === 'CONFORMITY')
+    .reduce<ConformityCounts>(
+      (counts, item) => {
+        const conformity = currentAnswer(item, drafts[item.id]).conformity;
+        if (conformity === 'CONFORMING') counts.conforming += 1;
+        if (conformity === 'NON_CONFORMING') counts.nonConforming += 1;
+        if (conformity === 'NOT_APPLICABLE') counts.notApplicable += 1;
+        return counts;
+      },
+      { conforming: 0, nonConforming: 0, notApplicable: 0 },
+    );
+}
+
 export interface Section {
   title: string;
   description: string | null;

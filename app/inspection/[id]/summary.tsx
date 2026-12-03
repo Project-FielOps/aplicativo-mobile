@@ -14,7 +14,12 @@ import { useSync } from '../../../src/offline/SyncContext';
 import { useAsync } from '../../../src/hooks/useAsync';
 import { Badge, Button, Card, ErrorState, LoadingState } from '../../../src/components/ui';
 import { ScreenHeader } from '../../../src/components/Header';
-import { blockingIssues, currentAnswer, isAnswered } from '../../../src/inspection/answers';
+import {
+  blockingIssues,
+  conformityCounts,
+  currentAnswer,
+  isAnswered,
+} from '../../../src/inspection/answers';
 import { label, priorityTone } from '../../../src/labels';
 import { confirm, notify } from '../../../src/dialogs';
 import { colors, radius, semantic, spacing } from '../../../src/theme/tokens';
@@ -55,15 +60,7 @@ export default function SummaryScreen() {
   );
 
   const answered = items.filter((i) => isAnswered(i, currentAnswer(i, queuedAnswers[i.id]))).length;
-  const conforming = items.filter(
-    (i) => currentAnswer(i, queuedAnswers[i.id]).conformity === 'CONFORMING',
-  ).length;
-  const nonConforming = items.filter(
-    (i) => currentAnswer(i, queuedAnswers[i.id]).conformity === 'NON_CONFORMING',
-  ).length;
-  const notApplicable = items.filter(
-    (i) => currentAnswer(i, queuedAnswers[i.id]).conformity === 'NOT_APPLICABLE',
-  ).length;
+  const { conforming, nonConforming, notApplicable } = conformityCounts(items, queuedAnswers);
 
   /**
    * Fotos por item, contando as que ainda estão na fila. A evidência enfileirada
@@ -134,8 +131,8 @@ export default function SummaryScreen() {
           <ScrollView contentContainerStyle={styles.scroll}>
             {/* Números do fechamento */}
             <View style={styles.statRow}>
-              <StatTile value={conforming} label="Conforme" tone="success" />
-              <StatTile value={nonConforming} label="Não conforme" tone="danger" />
+              <StatTile value={conforming} label="Conformes" tone="success" />
+              <StatTile value={nonConforming} label="Não conformes" tone="danger" />
               <StatTile value={notApplicable} label="N/A" tone="neutral" />
             </View>
 
