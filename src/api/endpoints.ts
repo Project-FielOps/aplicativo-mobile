@@ -131,11 +131,8 @@ export const evidence = {
       operationId?: string | null;
       inspectionItemId?: string | null;
       responseId?: string | null;
-      inspectionItemId?: string | null;
       nonConformityId?: string | null;
       nonConformityOperationId?: string | null;
-      /** operationId do aparelho: o reenvio devolve a mesma evidência, sem duplicar. */
-      operationId?: string | null;
       description?: string | null;
       latitude?: number | null;
       longitude?: number | null;
@@ -154,9 +151,7 @@ export const evidence = {
     if (meta.operationId) query.operationId = meta.operationId;
     if (meta.inspectionItemId) query.inspectionItemId = meta.inspectionItemId;
     if (meta.nonConformityId) query.nonConformityId = meta.nonConformityId;
-    if (meta.inspectionItemId) query.inspectionItemId = meta.inspectionItemId;
     if (meta.nonConformityOperationId) query.nonConformityOperationId = meta.nonConformityOperationId;
-    if (meta.operationId) query.operationId = meta.operationId;
     if (meta.description) query.description = meta.description;
     if (meta.latitude != null) query.latitude = meta.latitude;
     if (meta.longitude != null) query.longitude = meta.longitude;
