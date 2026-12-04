@@ -4,12 +4,12 @@ import { Directory, File, Paths } from 'expo-file-system';
  * A câmera grava no cache, que o sistema pode limpar. A foto de uma evidência ainda não
  * enviada é copiada para o diretório de documentos e só é apagada depois do upload confirmado.
  */
-export function persistPhoto(uri: string, operationId: string): string {
+export async function persistPhoto(uri: string, operationId: string): Promise<string> {
   try {
     const dir = new Directory(Paths.document, 'evidence');
-    if (!dir.exists) dir.create({ intermediates: true, idempotent: true });
+    if (!dir.exists) await dir.create({ intermediates: true, idempotent: true });
     const target = new File(dir, `${operationId}.jpg`);
-    if (!target.exists) new File(uri).copy(target);
+    if (!target.exists) await new File(uri).copy(target);
     return target.uri;
   } catch {
     return uri; // web/Expo sem FS: mantém o original
