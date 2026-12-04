@@ -32,14 +32,18 @@ export default function CameraScreen() {
   const [description, setDescription] = useState('');
   const [capturing, setCapturing] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
   const [facing, setFacing] = useState<'back' | 'front'>('back');
 
   const take = async () => {
     if (!cameraRef.current || capturing) return;
     setCapturing(true);
+    setError('');
     try {
       const shot = await cameraRef.current.takePictureAsync({ quality: 0.7, skipProcessing: true });
       if (shot) setPhoto(shot);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Não foi possível capturar a foto. Tente novamente.');
     } finally {
       setCapturing(false);
     }
@@ -48,6 +52,7 @@ export default function CameraScreen() {
   const save = async () => {
     if (!photo) return;
     setSaving(true);
+    setError('');
     try {
       let latitude: number | null = null;
       let longitude: number | null = null;
@@ -82,6 +87,8 @@ export default function CameraScreen() {
       });
 
       router.back();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Não foi possível salvar a evidência. Tente novamente.');
     } finally {
       setSaving(false);
     }
@@ -107,6 +114,12 @@ export default function CameraScreen() {
           <Text style={[type.bodyMd, styles.mutedCenter]}>
             As fotos comprovam a condição encontrada no ativo e ficam anexadas à inspeção.
           </Text>
+          {error ? (
+            <View style={styles.errorBanner}>
+              <Ionicons name="alert-circle-outline" size={18} color={semantic.danger.fg} />
+              <Text style={[type.bodyMd, styles.errorText]}>{error}</Text>
+            </View>
+          ) : null}
           <Button title="Permitir acesso" icon="camera" onPress={() => void requestPermission()} />
         </View>
       </SafeAreaView>
@@ -143,6 +156,12 @@ export default function CameraScreen() {
               <Text style={[type.bodyMd, { color: semantic.warning.fg, flex: 1 }]}>
                 Offline: a foto fica no aparelho e sobe quando a rede voltar.
               </Text>
+            </View>
+          ) : null}
+          {error ? (
+            <View style={styles.errorBanner}>
+              <Ionicons name="alert-circle-outline" size={18} color={semantic.danger.fg} />
+              <Text style={[type.bodyMd, styles.errorText]}>{error}</Text>
             </View>
           ) : null}
         </View>
@@ -182,6 +201,12 @@ export default function CameraScreen() {
         </View>
 
         <View style={styles.controls}>
+          {error ? (
+            <View style={[styles.errorBanner, styles.captureError]}>
+              <Ionicons name="alert-circle-outline" size={18} color={semantic.danger.fg} />
+              <Text style={[type.bodyMd, styles.errorText]}>{error}</Text>
+            </View>
+          ) : null}
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Alternar câmera"
@@ -262,6 +287,23 @@ const styles = StyleSheet.create({
     backgroundColor: semantic.warning.bg,
     borderRadius: radius.md,
     padding: spacing.sm,
+  },
+  errorBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    backgroundColor: semantic.danger.bg,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: semantic.danger.fg,
+    padding: spacing.sm,
+  },
+  errorText: { color: semantic.danger.fg, flex: 1 },
+  captureError: {
+    position: 'absolute',
+    bottom: 112,
+    left: spacing.xl,
+    right: spacing.xl,
   },
   footer: {
     flexDirection: 'row',
