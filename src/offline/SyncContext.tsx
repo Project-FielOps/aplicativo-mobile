@@ -126,7 +126,9 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
     async (operation: QueuedOperation) => {
       const id = uuid();
       let op = operation;
-      if (op.kind === 'evidence') op = { ...op, photo: { ...op.photo, uri: persistPhoto(op.photo.uri, id) } };
+      if (op.kind === 'evidence') {
+        op = { ...op, photo: { ...op.photo, uri: await persistPhoto(op.photo.uri, id) } };
+      }
       const entry = await queue.enqueue(id, op);
       await refreshPending();
       if (onlineRef.current) void syncRef.current();
