@@ -1,5 +1,6 @@
 import { evidence as evidenceApi, mobileSync } from '../api/endpoints';
 import type { PushResult, SyncTransport } from './engine';
+import { cache } from './cache';
 
 /** Transporte real do app: push idempotente e upload idempotente da FieldOps API. */
 export const apiTransport: SyncTransport = {
@@ -10,7 +11,7 @@ export const apiTransport: SyncTransport = {
   async uploadEvidence(entry) {
     const op = entry.operation;
     if (op.kind !== 'evidence') throw new Error('Operação não é evidência.');
-    await evidenceApi.upload(op.inspectionId, op.photo, {
+    const saved = await evidenceApi.upload(op.inspectionId, op.photo, {
       operationId: entry.id,
       inspectionItemId: op.itemId ?? null,
       nonConformityOperationId: op.nonConformityOperationId ?? null,
@@ -18,5 +19,13 @@ export const apiTransport: SyncTransport = {
       latitude: op.latitude,
       longitude: op.longitude,
     });
+    // Guarda a foto recebida no cache local da inspeção: se o app for reaberto offline, ela
+    // continua contando como evidência do item (o servidor já a tem).
+    if (saved?.id) {
+      const cached = (await cache.getEvidence(op.inspectionId)) ?? [];
+      if (!cached.some((p) => p.id === saved.id)) {
+        await cache.putEvidence(op.inspectionId, [...cached, saved]);
+      }
+    }
   },
 };

@@ -1,4 +1,4 @@
-import type { Equipment, InspectionDetail, InspectionSummary } from '../api/types';
+import type { Equipment, EvidenceResponse, InspectionDetail, InspectionSummary, NonConformityResponse } from '../api/types';
 import { getDatabase } from './database';
 import { session } from './session';
 
@@ -10,6 +10,8 @@ async function removeKey(key: string): Promise<void> { try { const db = await ge
 const DETAIL = 'inspection.';
 const LIST = 'inspections';
 const EQUIPMENT = 'equipment.';
+const EVIDENCE = 'evidence.';
+const NON_CONFORMITIES = 'nonConformities.';
 export const cache = {
   getInspection: (id: string) => readJson<InspectionDetail>(DETAIL + id),
   putInspection: (detail: InspectionDetail) => writeJson(DETAIL + detail.id, detail),
@@ -18,6 +20,10 @@ export const cache = {
   putList: (items: InspectionSummary[]) => writeJson(LIST, items),
   getEquipment: (id: string) => readJson<Equipment>(EQUIPMENT + id),
   putEquipment: (item: Equipment) => writeJson(EQUIPMENT + item.id, item),
+  getEvidence: (inspectionId: string) => readJson<EvidenceResponse[]>(EVIDENCE + inspectionId),
+  putEvidence: (inspectionId: string, items: EvidenceResponse[]) => writeJson(EVIDENCE + inspectionId, items),
+  getNonConformities: (inspectionId: string) => readJson<NonConformityResponse[]>(NON_CONFORMITIES + inspectionId),
+  putNonConformities: (inspectionId: string, items: NonConformityResponse[]) => writeJson(NON_CONFORMITIES + inspectionId, items),
   async clear(): Promise<void> { const db = await getDatabase(); await db.runAsync('DELETE FROM local_cache WHERE cache_key LIKE ?', `${session.userId ?? 'anon'}:%`); },
 };
 export async function withCache<T>(fetcher: () => Promise<T>, read: () => Promise<T | null>, write: (value: T) => Promise<void>): Promise<{ value: T; fromCache: boolean }> { try { const value = await fetcher(); await write(value); return { value, fromCache: false }; } catch (error) { const cached = await read(); if (cached) return { value: cached, fromCache: true }; throw error; } }

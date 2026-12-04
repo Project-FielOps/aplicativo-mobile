@@ -3,8 +3,8 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { getInspection } from '../../../src/offline/repository';
-import { localState, queuedPhotosFor, withPendingAnswers } from '../../../src/offline/overlay';
+import { getInspection, listEvidence } from '../../../src/offline/repository';
+import { localState, photosForItem, withPendingAnswers } from '../../../src/offline/overlay';
 import { useSync } from '../../../src/offline/SyncContext';
 import { useAsync } from '../../../src/hooks/useAsync';
 import { Badge, Button, Card, ErrorState, LoadingState, ProgressBar } from '../../../src/components/ui';
@@ -23,11 +23,10 @@ export default function ChecklistScreen() {
   const [drafts, setDrafts] = useState<Record<string, AnswerUpsertRequest>>({});
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
 
-  const load = useCallback(
-    () =>
-      getInspection(id),
-    [id],
-  );
+  const load = useCallback(async () => {
+    const [detail, photos] = await Promise.all([getInspection(id), listEvidence(id)]);
+    return { ...detail, photos };
+  }, [id]);
 
   const { data, loading, error, reload } = useAsync(load, [id, lastSyncAt]);
   const inspection = useMemo(
@@ -48,11 +47,10 @@ export default function ChecklistScreen() {
   // depois que o técnico concluiu, mesmo que o envio ainda aguarde a rede.
   const editable = local ? local.localStatus === 'IN_PROGRESS' && !local.pendingSubmit : false;
 
-  /** Fotos ainda na fila para este item, para o contador do painel vermelho. */
-  const queuedPhotos = useCallback(
-    (itemId: string) =>
-      queuedPhotosFor(pending, id, itemId),
-    [pending, id],
+  /** Fotos do item (já enviadas + na fila), para o contador ao lado de "Adicionar Foto". */
+  const photoCount = useCallback(
+    (item: ItemSnapshot) => photosForItem(data?.photos ?? [], pending, id, item),
+    [data, pending, id],
   );
 
   /**
@@ -228,7 +226,7 @@ export default function ChecklistScreen() {
                           item={item}
                           draft={drafts[item.id]}
                           disabled={!editable}
-                          photoCount={queuedPhotos(item.id)}
+                          photoCount={photoCount(item)}
                           onChange={(patch) => updateAnswer(item, patch)}
                           onAddPhoto={() =>
                             router.push(`/camera?inspectionId=${id}&itemId=${item.id}`)

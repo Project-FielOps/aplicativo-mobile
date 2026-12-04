@@ -20,7 +20,9 @@ let accessToken: string | null = null;
 let refreshToken: string | null = null;
 let onTokensRenewed: ((tokens: Tokens) => void) | null = null;
 let onSessionLost: (() => void) | null = null;
-let refreshInFlight: Promise<boolean> | null = null;
+/** `offline`: a renovação não chegou ao servidor — a sessão não foi recusada. */
+type RefreshResult = 'renewed' | 'rejected' | 'offline';
+let refreshInFlight: Promise<RefreshResult> | null = null;
 
 export function setTokens(tokens: Tokens | null): void {
   accessToken = tokens?.accessToken ?? null;
@@ -39,6 +41,25 @@ export function configureClient(handlers: {
   onSessionLost = handlers.onSessionLost;
 }
 
+/**
+ * Tempo máximo de uma requisição. Sem limite, um upload que trava no meio (app em segundo
+ * plano, rede móvel instável) nunca resolve nem rejeita: a sincronização ficava presa em
+ * "sincronizando" e as rodadas seguintes eram ignoradas. Estourar o tempo vira falha de
+ * rede, que a fila já trata como transitória e tenta de novo.
+ */
+const TIMEOUT_MS = 30_000;
+const UPLOAD_TIMEOUT_MS = 120_000;
+
+async function fetchWithTimeout(url: string, init: RequestInit, timeoutMs: number): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...init, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function parseError(response: Response): Promise<HttpError> {
   let body: ApiError | null = null;
   try {
@@ -50,25 +71,35 @@ async function parseError(response: Response): Promise<HttpError> {
 }
 
 /** Renova o par de tokens. Concorrentes compartilham a mesma tentativa. */
-async function refreshTokens(): Promise<boolean> {
+async function refreshTokens(): Promise<RefreshResult> {
   if (refreshInFlight) return refreshInFlight;
-  if (!refreshToken) return false;
+  if (!refreshToken) return 'rejected';
 
   refreshInFlight = (async () => {
     try {
-      const response = await fetch(`${API_BASE_URL}/auth/refresh`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ refreshToken }),
-      });
-      if (!response.ok) return false;
+      let response: Response;
+      try {
+        response = await fetchWithTimeout(
+          `${API_BASE_URL}/auth/refresh`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ refreshToken }),
+          },
+          TIMEOUT_MS,
+        );
+      } catch {
+        return 'offline';
+      }
+      if (response.status === 401 || response.status === 403) return 'rejected';
+      if (!response.ok) return 'offline';
       const tokens = (await response.json()) as TokenResponse;
       accessToken = tokens.accessToken;
       refreshToken = tokens.refreshToken;
       onTokensRenewed?.({ accessToken: tokens.accessToken, refreshToken: tokens.refreshToken });
-      return true;
+      return 'renewed';
     } catch {
-      return false;
+      return 'offline';
     } finally {
       refreshInFlight = null;
     }
@@ -110,11 +141,11 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
     }
 
     try {
-      return await fetch(url, {
-        method,
-        headers,
-        body: form ?? (body !== undefined ? JSON.stringify(body) : undefined),
-      });
+      return await fetchWithTimeout(
+        url,
+        { method, headers, body: form ?? (body !== undefined ? JSON.stringify(body) : undefined) },
+        form ? UPLOAD_TIMEOUT_MS : TIMEOUT_MS,
+      );
     } catch {
       throw new OfflineError();
     }
@@ -123,9 +154,12 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
   let response = await send();
 
   if (response.status === 401 && !anonymous) {
-    const renewed = await refreshTokens();
-    if (renewed) {
+    const renewal = await refreshTokens();
+    if (renewal === 'renewed') {
       response = await send();
+    } else if (renewal === 'offline') {
+      // Queda de rede no meio da renovação não é sessão inválida: não deslogar.
+      throw new OfflineError();
     } else {
       onSessionLost?.();
       throw await parseError(response);

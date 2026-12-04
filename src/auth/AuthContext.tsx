@@ -1,6 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import * as SecureStore from './secureStorage';
-import { configureClient, setTokens } from '../api/client';
+import { configureClient, HttpError, setTokens } from '../api/client';
 import { auth as authApi } from '../api/endpoints';
 import type { UserResponse } from '../api/types';
 
@@ -60,12 +60,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // Restaura a sessão na abertura, para o técnico não relogar a cada turno.
   useEffect(() => {
     let cancelled = false;
+    const savedUserRef: { current: string | null } = { current: null };
 
     (async () => {
       try {
         const savedRefresh = await SecureStore.getItemAsync(REFRESH_KEY);
         const savedUser = await SecureStore.getItemAsync(USER_KEY);
         if (!savedRefresh) return;
+        savedUserRef.current = savedUser;
 
         // Sem access token, a primeira chamada dispara a renovação no cliente.
         setTokens({ accessToken: '', refreshToken: savedRefresh });
@@ -80,8 +82,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           setUser(fresh);
           await SecureStore.setItemAsync(USER_KEY, JSON.stringify(fresh));
         }
-      } catch {
-        if (!cancelled) await clearSession();
+      } catch (e) {
+        // Sem rede (ou API fora do ar) a sessão salva continua valendo: o técnico precisa
+        // reabrir o app em campo, offline, e seguir com a fila local. Só derrubamos a sessão
+        // quando o servidor de fato a recusa (401/403) ou o perfil não é de técnico.
+        const rejected =
+          e instanceof RoleNotAllowedError ||
+          (e instanceof HttpError && (e.status === 401 || e.status === 403));
+        const canStayOffline = !rejected && savedUserRef.current !== null;
+        if (!cancelled && !canStayOffline) await clearSession();
       } finally {
         if (!cancelled) setRestoring(false);
       }

@@ -1,4 +1,4 @@
-import type { InspectionDetail, InspectionStatus, InspectionSummary } from '../api/types';
+import type { EvidenceResponse, InspectionDetail, InspectionStatus, InspectionSummary, ItemSnapshot } from '../api/types';
 import type { QueueEntry, SyncStatus } from './types';
 
 /**
@@ -80,4 +80,19 @@ export function queuedPhotosFor(entries: QueueEntry[], inspectionId: string, ite
   return entries.filter(
     (e) => e.operation.kind === 'evidence' && e.operation.inspectionId === inspectionId && e.operation.itemId === itemId,
   ).length;
+}
+
+/**
+ * Fotos de um item: as já recebidas pelo servidor (ligadas à resposta do item, como o
+ * servidor valida no envio) mais as que ainda estão na fila.
+ */
+export function photosForItem(
+  serverPhotos: EvidenceResponse[],
+  entries: QueueEntry[],
+  inspectionId: string,
+  item: Pick<ItemSnapshot, 'id' | 'answer'>,
+): number {
+  const responseId = item.answer?.id;
+  const synced = responseId ? serverPhotos.filter((p) => p.responseId === responseId).length : 0;
+  return synced + queuedPhotosFor(entries, inspectionId, item.id);
 }

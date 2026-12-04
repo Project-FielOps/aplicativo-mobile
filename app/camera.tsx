@@ -17,6 +17,8 @@ import { type } from '../src/theme/typography';
  * sustenta o laudo depois: prova que a evidência veio do local do ativo. A
  * localização é melhor esforço; sem sinal de GPS a foto ainda é registrada.
  */
+const LOCATION_TIMEOUT_MS = 5_000;
+
 export default function CameraScreen() {
   const { inspectionId, itemId, ncOperationId } = useLocalSearchParams<{
     inspectionId: string;
@@ -59,11 +61,18 @@ export default function CameraScreen() {
       try {
         const { status } = await Location.requestForegroundPermissionsAsync();
         if (status === 'granted') {
-          const position = await Location.getCurrentPositionAsync({
-            accuracy: Location.Accuracy.Balanced,
-          });
-          latitude = position.coords.latitude;
-          longitude = position.coords.longitude;
+          // Sem sinal (offline, ambiente fechado) o GPS pode levar minutos para responder e o
+          // botão ficava girando como se a foto não salvasse. Esperamos pouco e, se não vier,
+          // usamos a última posição conhecida.
+          const position =
+            (await Promise.race([
+              Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }),
+              new Promise<null>((resolve) => setTimeout(() => resolve(null), LOCATION_TIMEOUT_MS)),
+            ])) ?? (await Location.getLastKnownPositionAsync());
+          if (position) {
+            latitude = position.coords.latitude;
+            longitude = position.coords.longitude;
+          }
         }
       } catch {
         // Sem GPS a evidência continua válida; só perde a coordenada.

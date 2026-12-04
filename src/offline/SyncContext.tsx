@@ -1,4 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { AppState } from 'react-native';
 import NetInfo from '@react-native-community/netinfo';
 import { useAuth } from '../auth/AuthContext';
 import { meta } from './database';
@@ -120,6 +121,17 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
       }
     });
     return () => unsubscribe();
+  }, []);
+
+  // Voltou para o app (ex.: o técnico saiu no meio de um upload): tenta de novo na hora,
+  // mesmo que as tentativas automáticas já tenham se esgotado.
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state !== 'active' || !session.userId || !onlineRef.current) return;
+      failures.current = 0;
+      void syncRef.current();
+    });
+    return () => subscription.remove();
   }, []);
 
   const enqueue = useCallback(

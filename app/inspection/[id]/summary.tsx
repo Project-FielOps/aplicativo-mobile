@@ -3,13 +3,8 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import {
-  evidence as evidenceApi,
-  inspections as inspectionsApi,
-  nonConformities as ncApi,
-} from '../../../src/api/endpoints';
-import { getInspection } from '../../../src/offline/repository';
-import { localState, queuedPhotosFor } from '../../../src/offline/overlay';
+import { getInspection, listEvidence, listNonConformities } from '../../../src/offline/repository';
+import { localState, photosForItem } from '../../../src/offline/overlay';
 import { useSync } from '../../../src/offline/SyncContext';
 import { useAsync } from '../../../src/hooks/useAsync';
 import { Badge, Button, Card, ErrorState, LoadingState } from '../../../src/components/ui';
@@ -38,8 +33,8 @@ export default function SummaryScreen() {
     // Evidências e NCs são complementares: se a rede falhar, o resumo ainda
     // serve para conferir as respostas.
     const [photos, ncs] = await Promise.all([
-      evidenceApi.list(id).catch(() => []),
-      ncApi.list(id).catch(() => []),
+      listEvidence(id),
+      listNonConformities(id),
     ]);
     return { detail: detail.value, fromCache: detail.fromCache, photos, ncs };
   }, [id]);
@@ -64,12 +59,14 @@ export default function SummaryScreen() {
   const { conforming, nonConforming, notApplicable } = conformityCounts(items, queuedAnswers);
 
   /**
-   * Fotos por item, contando as que ainda estão na fila. A evidência enfileirada
-   * carrega o id do item na descrição — é como a câmera as associa enquanto não
-   * existe resposta persistida para vinculá-las.
+   * Fotos por item: as que o servidor já recebeu (ligadas à resposta do item) mais as que
+   * ainda estão na fila. Contar só a fila fazia a foto já sincronizada "sumir" e bloquear
+   * o envio com "Não conformidade exige foto".
    */
-  const evidenceFor = (itemId: string) =>
-    queuedPhotosFor(pending, id, itemId);
+  const evidenceFor = (itemId: string) => {
+    const item = items.find((i) => i.id === itemId);
+    return item ? photosForItem(data?.photos ?? [], pending, id, item) : 0;
+  };
 
   const issues = blockingIssues(items, queuedAnswers, evidenceFor);
   const queuedPhotos = pending.filter(

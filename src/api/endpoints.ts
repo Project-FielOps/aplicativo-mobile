@@ -1,3 +1,4 @@
+import { File } from "expo-file-system";
 import { request } from "./client";
 import type {
   AnswerResponse,
@@ -120,6 +121,19 @@ export const sync = {
 
 // --- Evidências ------------------------------------------------------------
 
+/**
+ * Parte "file" do multipart.
+ *
+ * O Expo SDK 57 troca o `fetch` global pelo `expo/fetch`, que não aceita mais o objeto
+ * `{ uri, name, type }` do React Native: ele lança "Unsupported FormDataPart implementation"
+ * e o upload falhava sempre (a fila mostrava "Sem conexão com o servidor"). O `expo/fetch`
+ * aceita uma parte com `bytes()`, então lemos a foto do disco por ela, mantendo nome e tipo.
+ */
+function photoPart(photo: { uri: string; name: string; mimeType: string }) {
+  const file = new File(photo.uri);
+  return { name: photo.name, type: photo.mimeType, bytes: () => file.bytes() };
+}
+
 export const evidence = {
   list: (inspectionId: string) =>
     request<EvidenceResponse[]>(`/inspections/${inspectionId}/evidence`),
@@ -139,12 +153,7 @@ export const evidence = {
     } = {},
   ) => {
     const form = new FormData();
-    // O React Native monta o multipart a partir deste formato de objeto.
-    form.append("file", {
-      uri: photo.uri,
-      name: photo.name,
-      type: photo.mimeType,
-    } as unknown as Blob);
+    form.append("file", photoPart(photo) as unknown as Blob);
 
     const query: Record<string, string | number | undefined> = {};
     if (meta.responseId) query.responseId = meta.responseId;
